@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "WB/Ozon to Discord Bot",
+  "version": "1.4",
+  "description": "Отправляет лут из WB и Ozon в Discord.",
+
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage"
+  ],
+  "host_permissions": [
+    "https://discord.com/api/webhooks/*",
+    "https://*.wildberries.ru/*",
+    "https://*.wb.ru/*",
+    "https://*.ozon.ru/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html"
+  }
+}
