@@ -132,6 +132,39 @@ async function extractProductData(page, originalUrl) {
         return null;
     }
 
+    function productTitle(value) {
+        const title = normalize(value);
+        const ratingOnly = /^(?:[★☆⭐]\s*|рейтинг\s*[:—-]?\s*)?[0-5](?:[.,]\d+)?(?:\s*(?:\/\s*5|из\s+5))?(?=$|\s|[·•|()★☆⭐—–-])/i;
+        const reviewHeading = /^(?:отзывы|оценки|рейтинг)(?:$|\s|[:(])|^[\d\s]+(?:отзыв\p{L}*|оцен\p{L}*)(?:$|\s)/iu;
+        if (reviewHeading.test(title)) return '';
+        const rating = title.match(ratingOnly);
+        if (rating) {
+            const suffix = title.slice(rating[0].length).replace(/^[\s·•|()★☆⭐—–-]+/u, '');
+            if (!suffix || /^(?:[\d\s]+)?(?:отзыв|оцен)/i.test(suffix)) return '';
+        }
+        return title;
+    }
+
+    function readTitle(product, trustedMeta) {
+        const structured = productTitle(product?.name);
+        if (structured) return structured;
+
+        const headings = wb
+            ? '.product-page__header h1, h1.product-page__title'
+            : '[data-widget="webProductHeading"] h1';
+        function titleFromHeadings(selector) {
+            for (const node of document.querySelectorAll(selector)) {
+                if (node.closest('[data-widget*="review" i], [class*="review" i], [itemprop="aggregateRating"]')) continue;
+                const title = productTitle(node.innerText);
+                if (title) return title;
+            }
+            return '';
+        }
+        return titleFromHeadings(headings) ||
+            (trustedMeta ? productTitle(meta('og:title')) : '') ||
+            titleFromHeadings('main h1');
+    }
+
     function parseVisiblePrice(value) {
         const match = normalize(value).match(/^(\d[\d ]*(?:[.,]\d{1,2})?)\s*(?:₽|руб\.?)$/i);
         return match ? formatPrice(match[1].replace(/ /g, '').replace(',', '.')) : '';
@@ -223,11 +256,8 @@ async function extractProductData(page, originalUrl) {
         const product = readStructuredProduct();
         const ogUrl = meta('og:url');
         const trustedMeta = ogUrl ? matchesId(ogUrl) : matchesId(document.querySelector('link[rel="canonical"]')?.href);
-        const heading = wb ? '.product-page__header h1, .product-page h1' : '[data-widget="webProductHeading"] h1';
         result = {
-            title: normalize(document.querySelector(heading)?.innerText) ||
-                normalize(product?.name) || normalize(trustedMeta && meta('og:title')) ||
-                normalize(document.querySelector('main h1')?.innerText),
+            title: readTitle(product, trustedMeta),
             price: readPrice(product),
             image: readImage(product, trustedMeta)
         };
